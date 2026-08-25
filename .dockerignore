@@ -1,0 +1,16 @@
+.git
+.github
+.venv
+.env
+__pycache__
+*.pyc
+.pytest_cache
+.ruff_cache
+.coverage
+analysis
+notebooks
+data
+extracted_data
+mlruns
+mlartifacts
+docker-data

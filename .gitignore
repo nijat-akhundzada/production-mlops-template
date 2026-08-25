@@ -1,0 +1,26 @@
+.DS_Store
+.env
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.coverage
+htmlcov/
+dist/
+build/
+
+# Runtime state and generated artifacts
+artifacts/
+extracted_data/
+mlartifacts/
+mlruns/
+*.db
+docker-data/
+
+# Keep the small, compressed sample; ignore additional local datasets.
+data/*
+!data/archive.zip
+!data/README.md
