@@ -120,6 +120,121 @@ docker/               MLflow service image
 analysis/              optional EDA notebook, isolated from production code
 ```
 
+## Design patterns and architectural decisions
+
+The original project included separate demonstrations of the Strategy, Factory, and Template
+Method patterns. Those examples were useful for learning, but the production pipeline also used
+some of the same abstractions merely to wrap a single function. This refactor keeps the ideas where
+they create a real extension point and explains the alternatives here.
+
+### Strategy and dependency injection: choosing a model
+
+A Strategy represents interchangeable behavior behind a stable interface. Creating a class
+hierarchy for one regression model would add ceremony, so this project uses a lightweight Python
+form of the same pattern: an estimator factory passed to `build_model()`.
+
+```python
+from sklearn.ensemble import RandomForestRegressor
+
+from price_predictor.modeling import build_model
+
+model = build_model(
+    training_features,
+    estimator_factory=lambda: RandomForestRegressor(
+        n_estimators=300,
+        random_state=42,
+    ),
+)
+```
+
+This is also dependency injection: model construction receives its variable dependency instead of
+creating every possible estimator internally. Introduce a formal Strategy protocol or abstract
+base class only when implementations need substantially different configuration or lifecycle
+behavior.
+
+### Factory: constructing the complete sklearn model
+
+`build_model()` is a factory function. It creates the complete estimator graph—numeric and
+categorical preprocessing, the selected regressor, and reversible target transformation. A
+function is preferable to a `ModelFactory` class here because the factory has no state and exposes
+only one operation.
+
+The returned artifact accepts canonical raw features during both training and inference:
+
+```text
+raw features
+  -> ColumnTransformer
+       -> numeric median imputation
+       -> categorical imputation and one-hot encoding
+  -> regressor
+  -> inverse target transformation
+  -> predicted_sale_price
+```
+
+Add a class-based factory if model creation later depends on a registry of named algorithms,
+plugins, credentials, or other shared state.
+
+### Pipeline pattern: deterministic transformations
+
+The sklearn `Pipeline` and `ColumnTransformer` are the most important patterns in the modeling
+code. They keep fitted preprocessing with the estimator, prevent fitting encoders or imputers on
+test data, support unseen categories, and guarantee that inference repeats the same transformations
+as training.
+
+ZenML provides a second, higher-level pipeline:
+
+```text
+ingest -> split -> train -> evaluate -> track/register
+```
+
+These pipelines have different responsibilities. sklearn transforms records and predicts prices;
+ZenML orchestrates versioned workflow steps and records lineage.
+
+### Template Method: when it is and is not useful
+
+Template Method defines a fixed algorithm skeleton whose individual operations subclasses can
+override. It can work well for multiple EDA reports that always run the same sequence, such as
+`validate -> summarize -> visualize -> export`.
+
+It was removed from the runtime pipeline because ZenML already expresses the workflow explicitly,
+and subclass hooks would obscure the data flow. If several reports genuinely share a stable
+sequence, a small base class can be appropriate in an optional analysis package; it should not be
+required by model training.
+
+### Adapter boundary: ZenML and MLflow
+
+The domain functions in `data.py`, `schema.py`, and `modeling.py` know nothing about ZenML or
+MLflow. `pipeline.py` adapts those functions into ZenML steps, while `tracking.py` adapts trained
+models and metrics to MLflow. This separation is sometimes called a functional core with an
+imperative shell:
+
+- the core performs deterministic data and modeling work and is easy to unit test;
+- the shell coordinates services, persistence, logging, and side effects.
+
+This boundary makes it possible to replace either orchestration or tracking infrastructure without
+rewriting the model logic.
+
+### Quality Gate: explicit model lifecycle decisions
+
+Registration is guarded by two conditions: the user must pass `--register`, and the model must meet
+`MINIMUM_R2`. Passing the gate creates or updates the MLflow `candidate` alias; it does not silently
+promote the model to production. This keeps training, technical validation, and business approval
+as separate lifecycle decisions.
+
+### Configuration object and feature contract
+
+`Settings` centralizes environment configuration in one immutable dataclass instead of scattering
+environment lookups throughout the project. `schema.py` is the single source of truth for ordered
+raw model features. Both training and prediction validate against that contract, so schema drift
+fails with a clear error instead of producing unreliable predictions.
+
+### Practical rule for adding abstractions
+
+Prefer a plain function or small data structure first. Add a named design pattern when there are at
+least two meaningful implementations, an external system needs isolation, or the abstraction makes
+testing and substitution materially easier. A pattern should clarify where change is expected—not
+hide straightforward code behind extra classes.
+
 ## From sample to template
 
 Rename the package, replace the canonical schema and sample data, then supply another estimator
