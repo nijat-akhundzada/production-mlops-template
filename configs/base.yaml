@@ -1,0 +1,22 @@
+project: {name: tabular-regression, version: "0.2.0"}
+data:
+  source: {type: local, path: data/dataset.csv}
+schema:
+  version: "1.0"
+  numerical: [feature]
+  categorical: []
+  optional: []
+  nullable: []
+  bounds: {}
+target: {column: target, transform: none}
+split: {validation_size: 0.2, test_size: 0.2, random_seed: 42}
+model: {type: linear_regression, params: {}}
+evaluation:
+  metrics: [mae, rmse, r2]
+  primary_metric: rmse
+quality_gates: {r2_min: null, mae_max: null, rmse_max: null, minimum_improvement: 0.0}
+tracking: {uri: "http://localhost:5000", experiment_name: tabular-regression}
+registry: {model_name: tabular-regressor, candidate_alias: candidate, champion_alias: champion}
+orchestration: {enabled: false}
+serving: {model_uri: null, host: 127.0.0.1, port: 8000}
+environment: local

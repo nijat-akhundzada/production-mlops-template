@@ -1,0 +1,16 @@
+extends: ../base.yaml
+project: {name: ames-house-price-example}
+data:
+  source: {type: local, path: data/archive.zip}
+schema:
+  version: "1.0"
+  numerical: [Overall Qual, Gr Liv Area, Garage Cars, Total Bsmt SF, 1st Flr SF, Year Built, Full Bath]
+  categorical: [Neighborhood, House Style, Exter Qual]
+  nullable: [Gr Liv Area, Total Bsmt SF, Garage Cars]
+  bounds:
+    Overall Qual: {min: 1, max: 10}
+    Gr Liv Area: {min: 0}
+target: {column: SalePrice, transform: log1p}
+quality_gates: {r2_min: 0.6}
+tracking: {experiment_name: ames-house-price-example}
+registry: {model_name: ames-house-price-regressor}

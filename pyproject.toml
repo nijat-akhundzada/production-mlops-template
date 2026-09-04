@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "ml-pipeline-template"
-version = "0.1.0"
-description = "A reusable ZenML and MLflow regression pipeline with an Ames housing sample."
+version = "0.2.0"
+description = "A reusable production-oriented tabular regression MLOps template."
 readme = "README.md"
 requires-python = ">=3.11,<3.13"
 keywords = ["machine-learning", "mlflow", "zenml", "template"]
@@ -18,25 +18,34 @@ dependencies = [
   "click>=8.1,<9",
   "mlflow>=3.15,<4",
   "pandas>=2.2,<3",
+  "pydantic>=2.10,<3",
+  "pyyaml>=6,<7",
   "scikit-learn>=1.6,<2",
-  "zenml==0.96.2",
 ]
 
+[project.optional-dependencies]
+orchestration = ["zenml==0.96.2"]
+serving = ["fastapi>=0.115,<1", "uvicorn>=0.34,<1"]
+analysis = ["matplotlib>=3.9,<4", "seaborn>=0.13,<1", "jupyter>=1.1,<2"]
+
 [project.scripts]
-ml-template = "price_predictor.cli:cli"
+ml-template = "ml_project.cli:cli"
 
 [dependency-groups]
 dev = [
   "pytest>=8.3,<9",
   "pytest-cov>=6,<8",
   "ruff>=0.12,<0.14",
+  "mypy>=1.15,<2",
+  "fastapi>=0.115,<1",
+  "httpx>=0.28,<1",
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/price_predictor"]
+packages = ["src/ml_project"]
 
 [tool.pytest.ini_options]
-addopts = "--cov=price_predictor --cov-report=term-missing"
+addopts = "--cov=ml_project --cov-report=term-missing"
 testpaths = ["tests"]
 
 [tool.ruff]
@@ -49,3 +58,10 @@ select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
 
 [tool.ruff.format]
 quote-style = "double"
+
+[tool.mypy]
+python_version = "3.11"
+ignore_missing_imports = true
+check_untyped_defs = true
+warn_unused_ignores = true
+disable_error_code = ["import-untyped"]
